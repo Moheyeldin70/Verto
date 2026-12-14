@@ -12,12 +12,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -82,8 +84,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -176,7 +186,7 @@ fun VertoApp(viewModel: MainViewModel = viewModel()) {
 
   var showLaunchSplash by remember { mutableStateOf(true) }
   LaunchedEffect(Unit) {
-    delay(920L)
+    delay(1580L)
     showLaunchSplash = false
   }
 
@@ -211,19 +221,27 @@ fun VertoApp(viewModel: MainViewModel = viewModel()) {
 @Composable
 private fun VertoLaunchOverlay() {
   val financial = LocalFinancialColors.current
-  val iconScale = remember { Animatable(0.72f) }
-  val iconOffsetDp = remember { Animatable(24f) }
-  val iconAlpha = remember { Animatable(0f) }
-  val glowScale = remember { Animatable(0.6f) }
+  val drawProgress = remember { Animatable(0.18f) }
+  val orangeArrowShiftY = remember { Animatable(1f) }
+  val goldArrowShiftY = remember { Animatable(-1f) }
+  val headScale = remember { Animatable(0.55f) }
+  val iconFrameAlpha = remember { Animatable(0.15f) }
+  val finalArtAlpha = remember { Animatable(0f) }
+  val cardScale = remember { Animatable(0.92f) }
+  val glowScale = remember { Animatable(0.65f) }
   val textAlpha = remember { Animatable(0f) }
   val textOffsetDp = remember { Animatable(14f) }
 
   LaunchedEffect(Unit) {
+    // Phase 1: Trace both stock arrows while they move up and down in live market motion
     launch {
-      iconAlpha.animateTo(targetValue = 1f, animationSpec = tween(260))
+      drawProgress.animateTo(
+        targetValue = 1f,
+        animationSpec = tween(durationMillis = 820, easing = FastOutSlowInEasing),
+      )
     }
     launch {
-      iconScale.animateTo(
+      headScale.animateTo(
         targetValue = 1f,
         animationSpec =
           spring(
@@ -232,25 +250,78 @@ private fun VertoLaunchOverlay() {
           ),
       )
     }
+    // Arrow 1 (Orange): rises up -> dips down -> rises -> settles at 0
     launch {
-      iconOffsetDp.animateTo(
+      orangeArrowShiftY.animateTo(
+        targetValue = -0.85f,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+      )
+      orangeArrowShiftY.animateTo(
+        targetValue = 0.72f,
+        animationSpec = tween(durationMillis = 270, easing = FastOutSlowInEasing),
+      )
+      orangeArrowShiftY.animateTo(
+        targetValue = -0.35f,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+      )
+      orangeArrowShiftY.animateTo(
         targetValue = 0f,
-        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        animationSpec =
+          spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+          ),
+      )
+    }
+    // Arrow 2 (Gold zigzag): drops down -> surges up -> dips -> locks into icon alignment
+    launch {
+      goldArrowShiftY.animateTo(
+        targetValue = 0.85f,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+      )
+      goldArrowShiftY.animateTo(
+        targetValue = -0.78f,
+        animationSpec = tween(durationMillis = 270, easing = FastOutSlowInEasing),
+      )
+      goldArrowShiftY.animateTo(
+        targetValue = 0.32f,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+      )
+      goldArrowShiftY.animateTo(
+        targetValue = 0f,
+        animationSpec =
+          spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+          ),
       )
     }
     launch {
       glowScale.animateTo(
-        targetValue = 1.15f,
-        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        targetValue = 1.18f,
+        animationSpec = tween(durationMillis = 1100, easing = LinearOutSlowInEasing),
       )
     }
+    // Phase 2: Arrows interlock into the framed Verto app icon + reveal brand wordmark
     launch {
-      delay(160L)
-      launch { textAlpha.animateTo(targetValue = 1f, animationSpec = tween(360)) }
+      delay(820L)
+      launch { iconFrameAlpha.animateTo(1f, animationSpec = tween(260)) }
+      launch { finalArtAlpha.animateTo(1f, animationSpec = tween(320)) }
+      launch {
+        cardScale.animateTo(
+          targetValue = 1f,
+          animationSpec =
+            spring(
+              dampingRatio = Spring.DampingRatioMediumBouncy,
+              stiffness = Spring.StiffnessMediumLow,
+            ),
+        )
+      }
+      launch { textAlpha.animateTo(1f, animationSpec = tween(320)) }
       launch {
         textOffsetDp.animateTo(
           targetValue = 0f,
-          animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+          animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
         )
       }
     }
@@ -279,14 +350,14 @@ private fun VertoLaunchOverlay() {
       Box(
         modifier =
           Modifier
-            .size(180.dp)
+            .size(196.dp)
             .scale(glowScale.value)
             .background(
               Brush.radialGradient(
                 colors =
                   listOf(
-                    financial.gold.copy(alpha = 0.20f),
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    financial.gold.copy(alpha = 0.22f),
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                     Color.Transparent,
                   ),
               ),
@@ -304,27 +375,42 @@ private fun VertoLaunchOverlay() {
                 Brush.linearGradient(
                   colors =
                     listOf(
-                      MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-                      financial.gold.copy(alpha = 0.85f),
+                      MaterialTheme.colorScheme.primary.copy(alpha = 0.78f * iconFrameAlpha.value),
+                      financial.gold.copy(alpha = 0.88f * iconFrameAlpha.value),
                     ),
                 ),
             ),
-          shadowElevation = 18.dp,
+          shadowElevation = (18f * iconFrameAlpha.value).dp,
           modifier =
             Modifier
-              .size(108.dp)
-              .offset { IntOffset(0, iconOffsetDp.value.dp.roundToPx()) }
-              .scale(iconScale.value)
-              .alpha(iconAlpha.value),
+              .size(118.dp)
+              .scale(cardScale.value),
         ) {
-          Image(
-            painter = painterResource(R.drawable.ic_launcher_art),
-            contentDescription = stringResource(R.string.app_name),
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().scale(1.12f),
-          )
+          Box(modifier = Modifier.fillMaxSize()) {
+            val canvasAlpha = (1f - finalArtAlpha.value * 0.92f).coerceIn(0f, 1f)
+            if (canvasAlpha > 0.01f) {
+              Canvas(
+                modifier = Modifier.fillMaxSize().alpha(canvasAlpha),
+              ) {
+                drawAnimatedStockLogoArrows(
+                  progress = drawProgress.value,
+                  orangeShiftFraction = orangeArrowShiftY.value,
+                  goldShiftFraction = goldArrowShiftY.value,
+                  headScale = headScale.value,
+                )
+              }
+            }
+            if (finalArtAlpha.value > 0.01f) {
+              Image(
+                painter = painterResource(R.drawable.ic_launcher_art),
+                contentDescription = stringResource(R.string.app_name),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().scale(1.12f).alpha(finalArtAlpha.value),
+              )
+            }
+          }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(22.dp))
         Text(
           text = stringResource(R.string.app_name),
           style = MaterialTheme.typography.headlineLarge,
@@ -353,6 +439,182 @@ private fun VertoLaunchOverlay() {
     }
   }
 }
+
+private fun DrawScope.drawAnimatedStockLogoArrows(
+  progress: Float,
+  orangeShiftFraction: Float,
+  goldShiftFraction: Float,
+  headScale: Float,
+) {
+  val w = size.width
+  val h = size.height
+  val maxDeltaY = h * 0.17f
+  val orangeDy = orangeShiftFraction * maxDeltaY
+  val goldDy = goldShiftFraction * maxDeltaY
+
+  val orangeDeep = Color(0xFFFF5500)
+  val orangeBright = Color(0xFFFF7A18)
+  val orangeEdge = Color(0xFFFF9C4A)
+  val goldLight = Color(0xFFF6D365)
+  val goldWarm = Color(0xFFE5A93B)
+  val goldEdge = Color(0xFFFFE58F)
+
+  val strokeWidth = w * 0.078f
+
+  // Arrow 1: Orange Rising Arrow (left) + Downward Branch Arrow
+  translate(top = orangeDy) {
+    val leftShaft =
+      Path().apply {
+        moveTo(w * 0.175f, h * 0.705f)
+        lineTo(w * 0.312f, h * 0.458f)
+      }
+    drawPartialTracedPath(
+      fullPath = leftShaft,
+      fraction = (progress * 1.15f).coerceIn(0f, 1f),
+      brush =
+        Brush.linearGradient(
+          colors = listOf(orangeDeep, orangeBright),
+          start = Offset(w * 0.15f, h * 0.72f),
+          end = Offset(w * 0.36f, h * 0.36f),
+        ),
+      strokeWidth = strokeWidth,
+      cap = StrokeCap.Butt,
+      join = StrokeJoin.Miter,
+    )
+
+    if (progress > 0.35f) {
+      val tipScale = (((progress - 0.35f) / 0.45f).coerceIn(0f, 1f)) * headScale
+      val tip = Offset(w * 0.345f, h * 0.345f)
+      val leftWing = lerpOffset(tip, Offset(w * 0.195f, h * 0.478f), tipScale)
+      val rightWing = lerpOffset(tip, Offset(w * 0.398f, h * 0.525f), tipScale)
+      val headPath =
+        Path().apply {
+          moveTo(tip.x, tip.y)
+          lineTo(leftWing.x, leftWing.y)
+          lineTo(rightWing.x, rightWing.y)
+          close()
+        }
+      drawPath(headPath, color = orangeBright)
+      drawPath(headPath, color = orangeEdge, style = Stroke(width = w * 0.012f))
+    }
+
+    // Companion downward-right orange stock arrow
+    val downShaft =
+      Path().apply {
+        moveTo(w * 0.492f, h * 0.578f)
+        lineTo(w * 0.555f, h * 0.675f)
+      }
+    drawPartialTracedPath(
+      fullPath = downShaft,
+      fraction = ((progress - 0.18f) / 0.65f).coerceIn(0f, 1f),
+      brush = Brush.linearGradient(listOf(orangeBright, orangeDeep)),
+      strokeWidth = strokeWidth,
+      cap = StrokeCap.Butt,
+      join = StrokeJoin.Miter,
+    )
+    if (progress > 0.45f) {
+      val downScale = (((progress - 0.45f) / 0.45f).coerceIn(0f, 1f)) * headScale
+      val tip = Offset(w * 0.598f, h * 0.768f)
+      val leftWing = lerpOffset(tip, Offset(w * 0.455f, h * 0.715f), downScale)
+      val rightWing = lerpOffset(tip, Offset(w * 0.598f, h * 0.595f), downScale)
+      val downHead =
+        Path().apply {
+          moveTo(tip.x, tip.y)
+          lineTo(leftWing.x, leftWing.y)
+          lineTo(rightWing.x, rightWing.y)
+          close()
+        }
+      drawPath(downHead, color = orangeDeep)
+      drawPath(downHead, color = orangeEdge, style = Stroke(width = w * 0.012f))
+    }
+  }
+
+  // Arrow 2: Orange-to-Gold Zigzag Bullish Stock Arrow (main chart arrow)
+  translate(top = goldDy) {
+    val zigzagPath =
+      Path().apply {
+        moveTo(w * 0.305f, h * 0.625f)
+        lineTo(w * 0.365f, h * 0.715f)
+        lineTo(w * 0.548f, h * 0.285f)
+        lineTo(w * 0.642f, h * 0.555f)
+        lineTo(w * 0.778f, h * 0.328f)
+      }
+    val gradientBrush =
+      Brush.linearGradient(
+        colors = listOf(orangeDeep, orangeBright, goldWarm, goldLight),
+        start = Offset(w * 0.28f, h * 0.74f),
+        end = Offset(w * 0.86f, h * 0.22f),
+      )
+    drawPartialTracedPath(
+      fullPath = zigzagPath,
+      fraction = progress.coerceIn(0f, 1f),
+      brush = gradientBrush,
+      strokeWidth = strokeWidth,
+      cap = StrokeCap.Round,
+      join = StrokeJoin.Miter,
+    )
+    drawPartialTracedPath(
+      fullPath = zigzagPath,
+      fraction = progress.coerceIn(0f, 1f),
+      brush =
+        Brush.linearGradient(
+          colors = listOf(orangeEdge.copy(alpha = 0.55f), goldEdge.copy(alpha = 0.8f)),
+          start = Offset(w * 0.28f, h * 0.74f),
+          end = Offset(w * 0.86f, h * 0.22f),
+        ),
+      strokeWidth = w * 0.016f,
+      cap = StrokeCap.Round,
+      join = StrokeJoin.Miter,
+    )
+
+    if (progress > 0.52f) {
+      val tipScale = (((progress - 0.52f) / 0.42f).coerceIn(0f, 1f)) * headScale
+      val tip = Offset(w * 0.852f, h * 0.232f)
+      val topWing = lerpOffset(tip, Offset(w * 0.682f, h * 0.292f), tipScale)
+      val bottomWing = lerpOffset(tip, Offset(w * 0.835f, h * 0.410f), tipScale)
+      val goldHead =
+        Path().apply {
+          moveTo(tip.x, tip.y)
+          lineTo(topWing.x, topWing.y)
+          lineTo(bottomWing.x, bottomWing.y)
+          close()
+        }
+      drawPath(
+        goldHead,
+        brush = Brush.linearGradient(listOf(goldWarm, goldLight)),
+      )
+      drawPath(goldHead, color = goldEdge, style = Stroke(width = w * 0.013f))
+    }
+  }
+}
+
+private fun DrawScope.drawPartialTracedPath(
+  fullPath: Path,
+  fraction: Float,
+  brush: Brush,
+  strokeWidth: Float,
+  cap: StrokeCap,
+  join: StrokeJoin,
+) {
+  if (fraction <= 0f) return
+  val measure = PathMeasure()
+  measure.setPath(fullPath, false)
+  val totalLen = measure.length
+  if (totalLen <= 0f) return
+  val segment = Path()
+  measure.getSegment(0f, totalLen * fraction.coerceIn(0f, 1f), segment, true)
+  drawPath(
+    path = segment,
+    brush = brush,
+    style = Stroke(width = strokeWidth, cap = cap, join = join, miter = 4f),
+  )
+}
+
+private fun lerpOffset(start: Offset, end: Offset, t: Float): Offset =
+  Offset(
+    x = start.x + (end.x - start.x) * t,
+    y = start.y + (end.y - start.y) * t,
+  )
 
 private data class NavTabItem(
   val tab: AppTab,
